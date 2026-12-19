@@ -1,0 +1,6 @@
+numpy>=2.0
+scipy>=1.13
+pillow>=10.0
+google-api-python-client>=2.120
+google-auth>=2.30
+google-auth-httplib2>=0.2
