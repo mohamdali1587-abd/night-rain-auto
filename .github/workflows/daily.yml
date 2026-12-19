@@ -44,7 +44,7 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         run: |
-          python scripts/upload.py --file out/episode.mp4 \
+          python scripts/publish.py --file out/episode.mp4 \
             --title "$(cat out/title.txt)" \
             --description-file out/description.txt \
             --thumbnail out/thumbnail.png \
