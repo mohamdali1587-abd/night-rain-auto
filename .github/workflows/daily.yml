@@ -30,7 +30,7 @@ jobs:
         run: |
           python scripts/make_episode.py --minutes "${{ github.event.inputs.minutes || '60' }}" --out out
       - name: Upload to YouTube
-        if: ${{ github.event.inputs.publish == 'true' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true' }}
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
