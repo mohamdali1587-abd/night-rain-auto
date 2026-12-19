@@ -1,0 +1,48 @@
+name: daily-episode
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "episode length in minutes"
+        default: "60"
+      publish:
+        description: "true to upload (private by default)"
+        default: "false"
+  schedule:
+    - cron: "0 5 * * *"   # 07:00 Cairo in winter; GitHub cron can drift
+
+concurrency:
+  group: episode
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements.txt
+      - name: Render episode
+        run: |
+          python scripts/make_episode.py --minutes "${{ github.event.inputs.minutes || '60' }}" --out out
+      - name: Upload to YouTube
+        if: ${{ github.event.inputs.publish == 'true' }}
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          python scripts/upload.py --file out/episode.mp4 \
+            --title "$(cat out/title.txt)" \
+            --description-file out/description.txt \
+            --thumbnail out/thumbnail.png --privacy private
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: episode
+          path: out/
+          retention-days: 3
