@@ -167,6 +167,53 @@ def probe_duration(path):
         return None
 
 
+TITLE_PATTERNS = [
+    ("RAIN SOUNDS FOR SLEEPING", "{len} OF HEAVY RAIN ON A WINDOW"),
+    ("HEAVY RAIN FOR DEEP SLEEP", "{len} RAIN SOUNDS - NO MUSIC"),
+    ("RAIN ON A WINDOW FOR SLEEP", "{len} OF RELAXING RAIN SOUNDS"),
+    ("{len} OF RAIN SOUNDS", "FOR SLEEP, STUDY AND RELAXATION"),
+    ("RAIN SOUNDS FOR DEEP SLEEP", "{len} OF HEAVY RAIN AT NIGHT"),
+    ("{len} HEAVY RAIN SOUNDS", "FOR SLEEPING AND RELAXATION"),
+    ("NIGHT RAIN FOR SLEEP", "{len} OF RAIN ON A WINDOW"),
+]
+
+
+def title_parts(label, night):
+    """Headline + subtitle for the title, description and the on-image text.
+
+    Titles lead with the terms people search in this niche; the pair rotates
+    with the episode number so the channel does not look like one repeated video.
+    """
+    head, sub = TITLE_PATTERNS[(night - 1) % len(TITLE_PATTERNS)]
+    return head.format(len=label.upper()), sub.format(len=label.upper())
+
+
+def draw_overlay(bg_path, head, sub, out_path):
+    """Bake the title onto the background so it is in every frame.
+
+    Custom thumbnails need channel verification, so the frame YouTube picks is
+    the only thumbnail we control; the text has to live in the picture.
+    """
+    from PIL import ImageFilter
+    im = Image.open(bg_path).convert("RGB")
+    w, h = im.size
+    band = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(band)
+    for y in range(int(h * 0.62), h):
+        d.line([(0, y), (w, y)], fill=int(150 * max(0.0, (y - h * 0.62) / (h * 0.38)) ** 1.2))
+    im = Image.composite(Image.new("RGB", (w, h), (0, 0, 0)), im, band)
+    dr = ImageDraw.Draw(im)
+    try:
+        F = lambda n, s: ImageFont.truetype(f"/usr/share/fonts/truetype/quicksand/Quicksand-{n}.ttf", s)
+    except Exception:
+        F = lambda n, s: ImageFont.load_default()
+    dr.text((96, int(h * 0.70)), head, font=F("Bold", 84), fill=(244, 247, 250))
+    dr.text((100, int(h * 0.70) + 104), sub, font=F("Medium", 44), fill=(206, 219, 230))
+    dr.rectangle([96, int(h * 0.70) + 176, 236, int(h * 0.70) + 182], fill=(214, 170, 90))
+    im.save(out_path)
+    return out_path
+
+
 def thumbnail(frame_png, out_png, title="Night Rain", sub="15 minutes of rain  ·  sleep, study, relax"):
     from PIL import ImageEnhance
     im = Image.open(frame_png).convert("RGB").resize((1280, 720), Image.LANCZOS)
@@ -198,6 +245,10 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     rng = np.random.default_rng(a.seed or random.randint(1, 10 ** 6))
     bg = background(rng, os.path.join(a.out, "background.png"))
+    label_now = length_label(a.minutes)
+    night_now = a.night or (datetime.date.today() - datetime.date(2026, 12, 20)).days + 1
+    head_now, sub_now = title_parts(label_now, night_now)
+    bg = draw_overlay(bg, head_now, sub_now, os.path.join(a.out, "background_titled.png"))
     loop = os.path.join(a.out, "loop.mp4")
     loop_video(bg, loop, rng)
     wav = os.path.join(a.out, "rain.wav")
@@ -227,24 +278,22 @@ def main():
                     "-frames:v", "1", frame], check=True)
     label = length_label(a.minutes)
     night = a.night or (datetime.date.today() - datetime.date(2026, 12, 20)).days + 1
-    thumbnail(frame, thumb, title=a.title, sub=f"{label.lower()} of rain  ·  sleep, study, relax")
-    base = f"Night Rain - {label} of Rain Sounds for Sleep, Study & Relaxation"
-    open(os.path.join(a.out, "title.txt"), "w").write(
-        f"{base} (Night {night})" if night > 1 else base)
-    opener = "One full hour" if a.minutes == 60 else f"{label.lower()}"
+    head, sub = title_parts(label, night)
+    thumbnail(frame, thumb, title=head, sub=sub)
+    open(os.path.join(a.out, "title.txt"), "w").write(f"{head} - {sub} (Night {night})")
     open(os.path.join(a.out, "description.txt"), "w").write(
-        f"{opener} of night rain. Soft rain on a dark city rooftop, no music, no talking, "
-        "nothing that jumps out at you.\n\n"
-        "The audio and the picture are both generated from scratch for this episode, so nothing here "
-        "is reused from another creator.\n\n"
+        f"{label} of rain sounds for sleeping, studying and relaxing. Heavy rain on a window at night, "
+        "no music and no talking, so nothing here will wake you up.\n\n"
+        "The audio and the picture are generated from scratch for this episode, so nothing here is "
+        "reused from another creator.\n\n"
         "Good for:\n"
         "- falling asleep and staying asleep\n"
-        "- studying, reading and deep work\n"
-        "- blocking out background noise\n"
+        "- blocking out noise while you study or work\n"
         "- winding down at the end of the day\n\n"
-        f"Length: {label.lower()}. Speakers or headphones both work. Loop it and let the night pass.\n\n"
-        "New rain episodes land on this channel. If this one helps you sleep, subscribe.\n\n"
-        "#rainsounds #rain #sleepsounds #study #ambience #whitenoise #relax")
+        f"Length: {label.lower()}. Headphones or speakers both work. Loop it and let the night pass.\n\n"
+        "New rain episodes land on this channel every day. If this one helps you sleep, subscribe.\n\n"
+        "#rainsounds #rainsoundsforsleeping #heavyrain #rainonwindow #sleepsounds #whitenoise "
+        "#deepsleep #studysounds")
     print(json.dumps({"episode": ep, "minutes": a.minutes, "duration_s": dur, "night": night,
                       "title": open(os.path.join(a.out, "title.txt")).read()}))
 
