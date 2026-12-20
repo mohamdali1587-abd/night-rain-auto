@@ -67,8 +67,14 @@ def main():
     vid = resp["id"]
     print("video id:", vid)
     if a.thumbnail and os.path.exists(a.thumbnail):
-        yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(a.thumbnail)).execute()
-        print("thumbnail set")
+        # Custom thumbnails need the channel's phone verification. Until then
+        # YouTube answers 403 and the upload itself is fine, so never fail the
+        # run over the thumbnail.
+        try:
+            yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(a.thumbnail)).execute()
+            print("thumbnail set")
+        except Exception as exc:
+            print("thumbnail skipped:", exc)
     print("https://youtu.be/" + vid)
 
 
