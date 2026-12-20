@@ -3,7 +3,7 @@
 Outputs in --out:
   episode.mp4, thumbnail.png, title.txt, description.txt
 """
-import argparse, os, subprocess, random, json
+import argparse, os, subprocess, random, json, datetime
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy.signal import butter, lfilter, fftconvolve
@@ -192,6 +192,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="out")
     ap.add_argument("--title", default="Night Rain")
+    ap.add_argument("--night", type=int, default=0,
+                    help="episode number in the nightly series; 0 = derive from the date")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     rng = np.random.default_rng(a.seed or random.randint(1, 10 ** 6))
@@ -224,9 +226,11 @@ def main():
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "5", "-i", loop,
                     "-frames:v", "1", frame], check=True)
     label = length_label(a.minutes)
+    night = a.night or (datetime.date.today() - datetime.date(2026, 12, 20)).days + 1
     thumbnail(frame, thumb, title=a.title, sub=f"{label.lower()} of rain  ·  sleep, study, relax")
+    base = f"Night Rain - {label} of Rain Sounds for Sleep, Study & Relaxation"
     open(os.path.join(a.out, "title.txt"), "w").write(
-        f"Night Rain - {label} of Rain Sounds for Sleep, Study & Relaxation")
+        f"{base} (Night {night})" if night > 1 else base)
     opener = "One full hour" if a.minutes == 60 else f"{label.lower()}"
     open(os.path.join(a.out, "description.txt"), "w").write(
         f"{opener} of night rain. Soft rain on a dark city rooftop, no music, no talking, "
@@ -241,7 +245,7 @@ def main():
         f"Length: {label.lower()}. Speakers or headphones both work. Loop it and let the night pass.\n\n"
         "New rain episodes land on this channel. If this one helps you sleep, subscribe.\n\n"
         "#rainsounds #rain #sleepsounds #study #ambience #whitenoise #relax")
-    print(json.dumps({"episode": ep, "minutes": a.minutes, "duration_s": dur,
+    print(json.dumps({"episode": ep, "minutes": a.minutes, "duration_s": dur, "night": night,
                       "title": open(os.path.join(a.out, "title.txt")).read()}))
 
 
