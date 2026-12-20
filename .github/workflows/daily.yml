@@ -4,13 +4,13 @@ on:
     inputs:
       minutes:
         description: "episode length in minutes"
-        default: "60"
+        default: "15"
       publish:
         description: "true to upload"
-        default: "false"
+        default: "true"
       privacy:
         description: "private, unlisted or public"
-        default: "private"
+        default: "public"
   schedule:
     - cron: "0 5 * * *"   # 07:00 Cairo in winter; GitHub cron can drift
 
@@ -31,14 +31,10 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Render episode
         run: |
-          python scripts/make_episode.py --minutes "${{ github.event.inputs.minutes || '60' }}" --out out
-      - name: Compose metadata
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true' }}
-        run: |
-          cp scripts/description.txt out/description.txt
-          printf '%s\n' "Night Rain - 1 Hour of Rain Sounds for Sleeping, Studying & Relaxation" > out/title.txt
+          python scripts/make_episode.py --minutes "${{ github.event.inputs.minutes || '15' }}" --out out
+          echo "title: $(cat out/title.txt)"
       - name: Upload to YouTube
-        if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.publish == 'true' }}
+        if: ${{ github.event_name == 'schedule' || github.event.inputs.publish == 'true' }}
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
@@ -48,11 +44,11 @@ jobs:
             --title "$(cat out/title.txt)" \
             --description-file out/description.txt \
             --thumbnail out/thumbnail.png \
-            --tags "rain sounds,rain sounds for sleeping,sleep sounds,study sounds,relaxation,white noise,night rain,rain ambience,1 hour rain,deep sleep,ambient sounds" \
-            --privacy "${{ github.event.inputs.privacy || 'private' }}"
+            --tags "rain sounds,rain sounds for sleeping,sleep sounds,study sounds,relaxation,white noise,night rain,rain ambience,deep sleep,ambient sounds" \
+            --privacy "${{ github.event.inputs.privacy || 'public' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: episode
           path: out/
-          retention-days: 3
+          retention-days: 1
