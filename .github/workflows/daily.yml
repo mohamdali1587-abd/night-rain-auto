@@ -4,7 +4,7 @@ on:
     inputs:
       minutes:
         description: "episode length in minutes"
-        default: "15"
+        default: "60"
       publish:
         description: "true to upload"
         default: "true"
@@ -31,7 +31,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Render episode
         run: |
-          python scripts/make_episode.py --minutes "${{ github.event.inputs.minutes || '15' }}" --out out
+          python scripts/make_episode.py --minutes "${{ github.event.inputs.minutes || '60' }}" --out out
           echo "title: $(cat out/title.txt)"
       - name: Upload to YouTube
         if: ${{ github.event_name == 'schedule' || github.event.inputs.publish == 'true' }}
@@ -44,7 +44,7 @@ jobs:
             --title "$(cat out/title.txt)" \
             --description-file out/description.txt \
             --thumbnail out/thumbnail.png \
-            --tags "rain sounds,rain sounds for sleeping,sleep sounds,study sounds,relaxation,white noise,night rain,rain ambience,deep sleep,ambient sounds" \
+            --tags "rain sounds,rain sounds for sleeping,heavy rain,rain on window,sleep sounds,deep sleep,white noise,study sounds,relaxation,night rain,rain ambience,1 hour rain" \
             --privacy "${{ github.event.inputs.privacy || 'public' }}"
       - uses: actions/upload-artifact@v4
         if: always()
