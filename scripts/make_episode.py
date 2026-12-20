@@ -148,7 +148,26 @@ def rain_audio(path, minutes, seed):
     wavfile.write(path, SR, st)
 
 
-def thumbnail(frame_png, out_png, title="Night Rain", sub="1 hour of rain  ·  sleep, study, relax"):
+def length_label(minutes):
+    """Human length for the title/description, from the real episode minutes."""
+    if minutes < 60:
+        return f"{minutes} Minutes"
+    h, m = divmod(minutes, 60)
+    head = "1 Hour" if h == 1 else f"{h} Hours"
+    return head if m == 0 else f"{head} {m} Minutes"
+
+
+def probe_duration(path):
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                              "-of", "default=nw=1:nk=1", path],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        return float(out)
+    except Exception:
+        return None
+
+
+def thumbnail(frame_png, out_png, title="Night Rain", sub="15 minutes of rain  ·  sleep, study, relax"):
     from PIL import ImageEnhance
     im = Image.open(frame_png).convert("RGB").resize((1280, 720), Image.LANCZOS)
     im = ImageEnhance.Brightness(im).enhance(0.85)
@@ -182,26 +201,48 @@ def main():
     wav = os.path.join(a.out, "rain.wav")
     rain_audio(wav, a.minutes, int(rng.integers(1, 10 ** 6)))
     ep = os.path.join(a.out, "episode.mp4")
-    loops = max(1, int(round(a.minutes * 60 / (NF / FPS))))
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", str(loops), "-i", loop,
-                    "-i", wav, "-t", str(a.minutes * 60),
-                    "-af", "loudnorm=I=-18:TP=-2:LRA=11,afade=t=in:st=0:d=2",
-                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
-                    "-shortest", ep], check=True)
+    target = a.minutes * 60
+    loops = max(1, int(round(target / (NF / FPS))))
+    # Cut just under the nominal length: AAC frame padding pushes a plain
+    # "-t 900" container to 900.06 s, which YouTube rounds up to 15:01 and that
+    # tips the episode over the 15-minute upload limit. Retry shorter until the
+    # container duration fits.
+    cut = target - 0.1
+    dur = None
+    for _ in range(3):
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-stream_loop", str(loops), "-i", loop,
+                        "-i", wav, "-t", f"{cut:.2f}",
+                        "-af", "loudnorm=I=-18:TP=-2:LRA=11,afade=t=in:st=0:d=2",
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+                        "-shortest", ep], check=True)
+        dur = probe_duration(ep)
+        if dur is None or dur <= target:
+            break
+        cut -= 0.5
     thumb = os.path.join(a.out, "thumbnail.png")
     frame = os.path.join(a.out, "frame.png")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", "5", "-i", loop,
                     "-frames:v", "1", frame], check=True)
-    thumbnail(frame, thumb, title=a.title, sub=f"{a.minutes // 60} hour of rain  ·  sleep, study, relax"
-              if a.minutes >= 60 else "rain  ·  sleep, study, relax")
+    label = length_label(a.minutes)
+    thumbnail(frame, thumb, title=a.title, sub=f"{label.lower()} of rain  ·  sleep, study, relax")
     open(os.path.join(a.out, "title.txt"), "w").write(
-        f"Night Rain - {a.minutes // 60} Hour{'s' if a.minutes >= 120 else ''} of Rain Sounds for Sleep, Study & Relaxation")
+        f"Night Rain - {label} of Rain Sounds for Sleep, Study & Relaxation")
+    opener = "One full hour" if a.minutes == 60 else f"{label.lower()}"
     open(os.path.join(a.out, "description.txt"), "w").write(
-        "Rain sounds for sleep, study and focus. Recorded ambience is generated from scratch for this episode, "
-        "so nothing here is reused from another creator.\n\n"
-        "Headphones recommended. Loop it, leave it on, and let the night pass.\n\n"
-        "#rain #rainsounds #sleep #study #ambience #relax")
-    print(json.dumps({"episode": ep, "minutes": a.minutes}))
+        f"{opener} of night rain. Soft rain on a dark city rooftop, no music, no talking, "
+        "nothing that jumps out at you.\n\n"
+        "The audio and the picture are both generated from scratch for this episode, so nothing here "
+        "is reused from another creator.\n\n"
+        "Good for:\n"
+        "- falling asleep and staying asleep\n"
+        "- studying, reading and deep work\n"
+        "- blocking out background noise\n"
+        "- winding down at the end of the day\n\n"
+        f"Length: {label.lower()}. Speakers or headphones both work. Loop it and let the night pass.\n\n"
+        "New rain episodes land on this channel. If this one helps you sleep, subscribe.\n\n"
+        "#rainsounds #rain #sleepsounds #study #ambience #whitenoise #relax")
+    print(json.dumps({"episode": ep, "minutes": a.minutes, "duration_s": dur,
+                      "title": open(os.path.join(a.out, "title.txt")).read()}))
 
 
 if __name__ == "__main__":
