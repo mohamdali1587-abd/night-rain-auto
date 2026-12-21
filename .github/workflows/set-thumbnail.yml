@@ -1,0 +1,34 @@
+name: set-thumbnail
+on:
+  workflow_dispatch:
+    inputs:
+      video_id:
+        description: "video id to set the thumbnail on"
+        required: true
+      minutes:
+        description: "episode length in minutes"
+        default: "60"
+      night:
+        description: "episode number (drives the title text)"
+        default: "1"
+
+jobs:
+  set:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update && sudo apt-get install -y fonts-quicksand
+      - run: pip install -r requirements.txt
+      - name: Set thumbnail
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          python scripts/set_thumbnail.py --video-id "${{ github.event.inputs.video_id }}" \
+            --minutes "${{ github.event.inputs.minutes || '60' }}" \
+            --night "${{ github.event.inputs.night || '1' }}"
