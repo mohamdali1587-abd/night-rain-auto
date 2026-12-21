@@ -188,6 +188,19 @@ def title_parts(label, night):
     return head.format(len=label.upper()), sub.format(len=label.upper())
 
 
+SMALL_WORDS = {"For", "On", "Of", "And", "A", "An", "At", "The", "In", "To"}
+
+
+def sentence_case(text):
+    """Mixed case for the YouTube title; the picture keeps the capitals."""
+    words = [w.capitalize() if w.isupper() else w for w in text.split()]
+    out = []
+    for i, w in enumerate(words):
+        core = w.strip(".,")
+        out.append(w.lower() if i and core in SMALL_WORDS else w)
+    return " ".join(out)
+
+
 def draw_overlay(bg_path, head, sub, out_path):
     """Bake the title onto the background so it is in every frame.
 
@@ -214,23 +227,17 @@ def draw_overlay(bg_path, head, sub, out_path):
     return out_path
 
 
-def thumbnail(frame_png, out_png, title="Night Rain", sub="15 minutes of rain  ·  sleep, study, relax"):
+def thumbnail(frame_png, out_png, title="Night Rain", sub=""):
+    """1280x720 thumbnail from a video frame.
+
+    The frame already carries the title baked into the picture, so nothing is
+    drawn here: the old version drew the text a second time and clipped it.
+    """
     from PIL import ImageEnhance
     im = Image.open(frame_png).convert("RGB").resize((1280, 720), Image.LANCZOS)
-    im = ImageEnhance.Brightness(im).enhance(0.85)
-    grad = Image.new("L", (1280, 720), 0); d = ImageDraw.Draw(grad)
-    for x in range(950):
-        d.line([(x, 0), (x, 720)], fill=int(120 * (1 - x / 950) ** 1.3))
-    im = Image.composite(Image.new("RGB", (1280, 720), (0, 0, 0)), im, grad)
-    dr = ImageDraw.Draw(im)
-    try:
-        F = lambda n, s: ImageFont.truetype(f"/usr/share/fonts/truetype/quicksand/Quicksand-{n}.ttf", s)
-    except Exception:
-        F = lambda n, s: ImageFont.load_default()
-    dr.text((78, 258), title, font=F("Medium", 92), fill=(240, 244, 247))
-    dr.text((82, 372), sub, font=F("Regular", 34), fill=(178, 196, 208))
-    dr.rectangle([80, 470, 180, 474], fill=(214, 170, 90))
-    im.save(out_png)
+    im = ImageEnhance.Contrast(im).enhance(1.08)
+    im = ImageEnhance.Brightness(im).enhance(1.05)
+    im.save(out_png, quality=92)
 
 
 def main():
@@ -280,7 +287,8 @@ def main():
     night = a.night or (datetime.date.today() - datetime.date(2026, 12, 20)).days + 1
     head, sub = title_parts(label, night)
     thumbnail(frame, thumb, title=head, sub=sub)
-    open(os.path.join(a.out, "title.txt"), "w").write(f"{head} - {sub} (Night {night})")
+    open(os.path.join(a.out, "title.txt"), "w").write(
+        f"{sentence_case(head)} - {sentence_case(sub)} (Night {night})")
     open(os.path.join(a.out, "description.txt"), "w").write(
         f"{label} of rain sounds for sleeping, studying and relaxing. Heavy rain on a window at night, "
         "no music and no talking, so nothing here will wake you up.\n\n"
