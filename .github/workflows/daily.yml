@@ -33,6 +33,7 @@ jobs:
         run: |
           python scripts/make_episode.py --minutes "${{ github.event.inputs.minutes || '60' }}" --out out
           echo "title: $(cat out/title.txt)"
+          ls -lh out
       - name: Upload to YouTube
         if: ${{ github.event_name == 'schedule' || github.event.inputs.publish == 'true' }}
         env:
